@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseCare — Hospital Patient Analytics Dashboard (2025)</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Local offline-ready Plotly bundle -->
+  <script src="vendor/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Filter Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">PulseCare</div>
+            <div class="brand-sub">Patient Analytics 2025</div>
+          </div>
+        </div>
+        <button class="icon-btn mobile-only" id="closeSidebarBtn" title="Close filters" aria-label="Close filters">✕</button>
+      </div>
+
+      <div class="sidebar-title">FILTERS</div>
+
+      <div class="filter-group">
+        <label for="searchInput">Search (all columns)</label>
+        <input type="text" id="searchInput" placeholder="e.g. Lahore, Cardiology, Critical" />
+      </div>
+
+      <div class="filter-group">
+        <label for="filterDepartment">Department <span class="sel-count" id="countDepartment"></span></label>
+        <select id="filterDepartment" multiple size="5"></select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filterCity">City <span class="sel-count" id="countCity"></span></label>
+        <select id="filterCity" multiple size="5"></select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filterAdmissionType">Admission Type <span class="sel-count" id="countAdmissionType"></span></label>
+        <select id="filterAdmissionType" multiple size="4"></select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filterInsuranceType">Insurance Type <span class="sel-count" id="countInsuranceType"></span></label>
+        <select id="filterInsuranceType" multiple size="5"></select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filterOutcome">Outcome <span class="sel-count" id="countOutcome"></span></label>
+        <select id="filterOutcome" multiple size="5"></select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filterGender">Gender <span class="sel-count" id="countGender"></span></label>
+        <select id="filterGender" multiple size="3"></select>
+      </div>
+
+      <div class="filter-group">
+        <label>Age Range (years)</label>
+        <div class="range-row">
+          <input type="number" id="ageMin" placeholder="Min" />
+          <input type="number" id="ageMax" placeholder="Max" />
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <label>Total Billing Range ($)</label>
+        <div class="range-row">
+          <input type="number" id="billMin" placeholder="Min" step="500" />
+          <input type="number" id="billMax" placeholder="Max" step="500" />
+        </div>
+      </div>
+
+      <p class="filter-tip">Tip: Hold Ctrl (or Cmd) to select multiple items.</p>
+
+      <div class="sidebar-actions">
+        <button class="btn btn-outline" id="resetFiltersBtn">Reset Filters</button>
+        <button class="btn btn-primary" id="exportCsvBtn">Export CSV</button>
+      </div>
+
+      <div class="upload-box">
+        <label class="btn btn-upload" for="csvUploadInput">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          Upload Custom CSV
+        </label>
+        <input type="file" id="csvUploadInput" accept=".csv,text/csv" hidden />
+        <div class="upload-note" id="datasetSourceNote">Loaded: hospital_patients_raw_2025.csv (demo data)</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtn" title="Open filters" aria-label="Open filters">☰</button>
+          <div>
+            <h1>Hospital Patient Admissions &amp; Outcomes</h1>
+            <p class="subtitle">Interactive Exploratory Data Analysis • Automatic Cleaning Pipeline • 2025</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="badge-pill" id="activeFilterBadge">Showing 0 / 0 records</span>
+          <button class="icon-btn theme-toggle" id="themeToggleBtn" title="Toggle Light / Dark Theme" aria-label="Toggle theme">
+            <span id="themeIcon">🌙</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- KPI Cards -->
+      <section class="kpi-grid" aria-label="Key Performance Indicators">
+        <div class="kpi-card kpi-teal">
+          <div class="kpi-label">Total Admissions</div>
+          <div class="kpi-value" id="kpiTotal">—</div>
+          <div class="kpi-sub" id="kpiTotalSub">cleaned records</div>
+        </div>
+        <div class="kpi-card kpi-indigo">
+          <div class="kpi-label">Cities Covered</div>
+          <div class="kpi-value" id="kpiCities">—</div>
+          <div class="kpi-sub" id="kpiCitiesSub">across departments</div>
+        </div>
+        <div class="kpi-card kpi-sky">
+          <div class="kpi-label">Average Age</div>
+          <div class="kpi-value" id="kpiAge">—</div>
+          <div class="kpi-sub" id="kpiAgeSub">years</div>
+        </div>
+        <div class="kpi-card kpi-rose">
+          <div class="kpi-label">Emergency %</div>
+          <div class="kpi-value" id="kpiEmergency">—</div>
+          <div class="kpi-sub" id="kpiEmergencySub">of admissions</div>
+        </div>
+        <div class="kpi-card kpi-amber">
+          <div class="kpi-label">Readmission %</div>
+          <div class="kpi-value" id="kpiReadmit">—</div>
+          <div class="kpi-sub" id="kpiReadmitSub">outcome rate</div>
+        </div>
+        <div class="kpi-card kpi-emerald">
+          <div class="kpi-label">Avg Billing Cost</div>
+          <div class="kpi-value" id="kpiBilling">—</div>
+          <div class="kpi-sub" id="kpiBillingSub">per patient</div>
+        </div>
+      </section>
+
+      <!-- Navigation Tabs -->
+      <nav class="tabs-bar" role="tablist">
+        <button class="tab-btn active" data-tab="charts" role="tab" aria-selected="true">All Charts (12)</button>
+        <button class="tab-btn" data-tab="table" role="tab" aria-selected="false">Filtered Data Table</button>
+        <button class="tab-btn" data-tab="cleaning" role="tab" aria-selected="false">Cleaning Report</button>
+      </nav>
+
+      <!-- Tab 1: Charts -->
+      <section id="tab-charts" class="tab-panel active">
+        <div class="empty-state" id="chartsEmptyState" hidden>
+          <h3>No matching patient records</h3>
+          <p>Try widening your filters or click <strong>Reset Filters</strong> in the sidebar.</p>
+        </div>
+
+        <div class="charts-grid" id="chartsGrid">
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>1. Donut Chart: Admissions by Department</h2>
+              <span class="chart-tag">Composition</span>
+            </div>
+            <div class="chart-plot" id="chartPie"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>2. Histogram: Age Distribution of Patients</h2>
+              <span class="chart-tag">Distribution</span>
+            </div>
+            <div class="chart-plot" id="chartHist"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>3. Line Chart: Monthly Admission Trend (2025)</h2>
+              <span class="chart-tag">Time Series</span>
+            </div>
+            <div class="chart-plot" id="chartLine"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>4. Bar Chart: Top 12 Cities by Admissions</h2>
+              <span class="chart-tag">Ranking</span>
+            </div>
+            <div class="chart-plot" id="chartBar"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>5. Scatter Plot: Length of Stay vs Total Billing</h2>
+              <span class="chart-tag">Relationship</span>
+            </div>
+            <div class="chart-plot" id="chartScatter"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>6. Box Plot: Billing Amount by Department</h2>
+              <span class="chart-tag">Spread</span>
+            </div>
+            <div class="chart-plot" id="chartBox"></div>
+          </article>
+
+          <article class="chart-card chart-wide">
+            <div class="chart-header">
+              <h2>7. Heatmap: Clinical &amp; Financial Feature Correlation Matrix</h2>
+              <span class="chart-tag">Multivariate</span>
+            </div>
+            <div class="chart-plot chart-plot-tall" id="chartHeatmap"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>8. Area Chart: Monthly Admissions by Admission Type</h2>
+              <span class="chart-tag">Trend Stack</span>
+            </div>
+            <div class="chart-plot" id="chartArea"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>9. Count Plot: Frequency of Patient Outcomes</h2>
+              <span class="chart-tag">Frequency</span>
+            </div>
+            <div class="chart-plot" id="chartCount"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>10. Violin Plot: Age Distribution by Outcome</h2>
+              <span class="chart-tag">Density</span>
+            </div>
+            <div class="chart-plot" id="chartViolin"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>11. Bubble Chart: BMI vs Billing (size = severity)</h2>
+              <span class="chart-tag">3D Metric</span>
+            </div>
+            <div class="chart-plot" id="chartBubble"></div>
+          </article>
+
+          <article class="chart-card chart-wide">
+            <div class="chart-header">
+              <h2>★ 12. Benchmark Bar: Readmission Rate (%) by Department</h2>
+              <span class="chart-tag">Bonus KPI</span>
+            </div>
+            <div class="chart-plot chart-plot-med" id="chartReadmitBench"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Tab 2: Data Table -->
+      <section id="tab-table" class="tab-panel">
+        <div class="panel-card">
+          <div class="table-toolbar">
+            <div>
+              <h2>Filtered Patient Records</h2>
+              <p class="muted" id="tableSummary">Click any column header to sort.</p>
+            </div>
+            <div class="toolbar-actions">
+              <button class="btn btn-primary btn-sm" id="tableExportBtn">Download Filtered CSV</button>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table" id="dataTable">
+              <thead id="dataTableHead"></thead>
+              <tbody id="dataTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="pagination-bar">
+            <button class="btn btn-outline btn-sm" id="prevPageBtn">← Previous</button>
+            <span id="pageInfo" class="muted">Page 1 of 1</span>
+            <button class="btn btn-outline btn-sm" id="nextPageBtn">Next →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Cleaning Report -->
+      <section id="tab-cleaning" class="tab-panel">
+        <div class="cleaning-kpis">
+          <div class="kpi-card kpi-slate">
+            <div class="kpi-label">Raw Rows Loaded</div>
+            <div class="kpi-value" id="cleanRawRows">—</div>
+          </div>
+          <div class="kpi-card kpi-emerald">
+            <div class="kpi-label">Clean Rows Ready</div>
+            <div class="kpi-value" id="cleanFinalRows">—</div>
+          </div>
+          <div class="kpi-card kpi-rose">
+            <div class="kpi-label">Duplicates Removed</div>
+            <div class="kpi-value" id="cleanDupCount">—</div>
+          </div>
+          <div class="kpi-card kpi-amber">
+            <div class="kpi-label">Missing Values Fixed</div>
+            <div class="kpi-value" id="cleanMissCount">—</div>
+          </div>
+          <div class="kpi-card kpi-indigo">
+            <div class="kpi-label">Labels Standardized</div>
+            <div class="kpi-value" id="cleanLabelCount">—</div>
+          </div>
+          <div class="kpi-card kpi-sky">
+            <div class="kpi-label">Outliers Corrected</div>
+            <div class="kpi-value" id="cleanOutlierCount">—</div>
+          </div>
+        </div>
+
+        <div class="charts-grid cleaning-charts">
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>Missing Values Detected Before Cleaning</h2>
+              <span class="chart-tag">Audit</span>
+            </div>
+            <div class="chart-plot" id="chartMissing"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-header">
+              <h2>Cleaning Actions Summary</h2>
+              <span class="chart-tag">Pipeline</span>
+            </div>
+            <div class="chart-plot" id="chartCleanActions"></div>
+          </article>
+        </div>
+
+        <div class="panel-card">
+          <div class="table-toolbar">
+            <div>
+              <h2>Pipeline Cleaning Steps Log</h2>
+              <p class="muted">Automated transformations executed on the raw CSV directly in browser.</p>
+            </div>
+            <div class="toolbar-actions">
+              <button class="btn btn-outline btn-sm" id="downloadRawBtn">Download Raw CSV</button>
+              <button class="btn btn-primary btn-sm" id="downloadCleanBtn">Download Cleaned CSV</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Step</th>
+                  <th>Column / Scope</th>
+                  <th>Issue Type</th>
+                  <th>Records Fixed</th>
+                  <th>Strategy Applied</th>
+                </tr>
+              </thead>
+              <tbody id="cleaningLogBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card" style="margin-top: 16px;">
+          <div class="table-toolbar">
+            <div>
+              <h2>Sample Before / After Changes</h2>
+              <p class="muted">First 25 individual cell updates performed during data cleaning.</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Patient ID</th>
+                  <th>Column</th>
+                  <th>Issue</th>
+                  <th>Before (Raw)</th>
+                  <th>After (Cleaned)</th>
+                </tr>
+              </thead>
+              <tbody id="cleaningChangesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <footer class="app-footer">
+        PulseCare Analytics Dashboard • Synthetic demo CSV (<code>hospital_patients_raw_2025.csv</code>) generated for interactive EDA &amp; portfolio use. Upload any CSV with matching columns from the sidebar.
+      </footer>
+    </main>
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Embedded raw CSV bundle (enables instant offline & file:// usage) -->
+  <script src="data/embedded_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
